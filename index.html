@@ -1,0 +1,279 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>CLUB PiPi 大連続狩猟大会 集計表</title>
+<meta name="claude:search" content="CLUB PIPIの大連続狩猟大会向けの3チーム自動集計ツール。モンスターごとに各チームの討伐数を+/-で入力すると、ポイント、合計、1人あたり得点、順位が自動で計算される。スマホ対応、入力はブラウザに自動保存。Excel集計表のWeb版。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Yuji+Syuku&family=Shippori+Mincho+B1:wght@700;800&display=swap">
+<style>
+/* CLUB PiPi 大連続狩猟大会 — festival design.
+   Layout/logic unchanged: sticky scoreboard, team tabs, monster picker, log.
+   Only the skin changed: parchment quest-board + wooden sign + red lanterns. */
+:root{
+  --bg:#f1e6cb; --surface:#fffaf0; --fg:#33241a; --muted:#7a6753; --line:#d9c49a;
+  --sign:#2b1a12; --sign-fg:#f6e8c8; --input:#fff3cf; --input-line:#d9b45c;
+  --a:#2f62c9; --b:#c2530f; --c:#1f8a68;
+  --a-soft:#e4ecfb; --b-soft:#fbe7d8; --c-soft:#dff3ec;
+  --gold:#b7860b; --gold-bright:#e9c44a; --crimson:#b3261e;
+  --font:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+  --num:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --brush:"Yuji Syuku","Shippori Mincho B1","Hiragino Mincho ProN",serif;
+  --mincho:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#17100a; --surface:#261b11; --fg:#f3e7cf; --muted:#b39b78; --line:#4a3823;
+  --sign:#120b06; --sign-fg:#f6e8c8; --input:#3a2f16; --input-line:#8a6d2c;
+  --a:#7ea6f2; --b:#f09a52; --c:#4cc79d;
+  --a-soft:#1d2c4a; --b-soft:#3d2712; --c-soft:#17352c;
+  --gold:#e4b94a; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#17100a; --surface:#261b11; --fg:#f3e7cf; --muted:#b39b78; --line:#4a3823;
+  --sign:#120b06; --sign-fg:#f6e8c8; --input:#3a2f16; --input-line:#8a6d2c;
+  --a:#7ea6f2; --b:#f09a52; --c:#4cc79d;
+  --a-soft:#1d2c4a; --b-soft:#3d2712; --c-soft:#17352c;
+  --gold:#e4b94a; color-scheme:dark;}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.5;
+  background-image:repeating-linear-gradient(0deg,transparent 0 26px,rgba(140,105,50,.05) 26px 27px);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 40px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--sign)}
+.wrap{max-width:860px;margin:0 auto}
+
+/* ===== festival title banner (scrolls away; sticky board stays compact) ===== */
+.fest{margin-inline:calc(-1*max(16px,env(safe-area-inset-left,0px)));
+  padding-inline:max(16px,env(safe-area-inset-left,0px));
+  background:
+    radial-gradient(120% 160% at 50% -20%,rgba(233,196,74,.22),transparent 55%),
+    repeating-linear-gradient(90deg,rgba(0,0,0,.16) 0 2px,transparent 2px 92px),
+    linear-gradient(180deg,#3a2417,#241509 70%,#1c1007);
+  color:var(--sign-fg);border-bottom:4px solid var(--gold);
+  box-shadow:inset 0 -1px 0 rgba(233,196,74,.5),0 3px 10px rgba(0,0,0,.35)}
+.fest-in{max-width:860px;margin:0 auto;display:grid;grid-template-columns:auto 1fr auto;align-items:stretch;gap:10px;padding-block:14px 16px}
+.lantern{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:2px}
+.lantern svg{width:44px;height:56px;filter:drop-shadow(0 0 10px rgba(255,90,60,.55))}
+.vbanner{writing-mode:vertical-rl;font-family:var(--brush);font-size:15px;letter-spacing:.32em;
+  color:#ffe9b0;background:linear-gradient(180deg,#a31f18,#7c130d);border:1px solid rgba(255,217,130,.65);
+  border-radius:3px;padding:10px 4px;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.fest-title{text-align:center;align-self:center;min-width:0}
+.fest-club{font-family:var(--num);font-weight:700;font-size:15px;letter-spacing:.42em;text-indent:.42em;color:var(--gold-bright)}
+.fest-main{font-family:var(--brush);font-size:clamp(34px,9.5vw,58px);line-height:1.15;margin:2px 0 4px;color:#fff3d6;
+  text-shadow:0 2px 0 #6d4a08,0 4px 14px rgba(0,0,0,.55)}
+.fest-sub{display:inline-block;font-family:var(--mincho);font-weight:700;font-size:12.5px;letter-spacing:.18em;
+  color:#2b1a12;background:linear-gradient(180deg,#f3d67c,#d9ae3e);border-radius:999px;padding:3px 14px;
+  box-shadow:0 1px 0 rgba(0,0,0,.35)}
+@media (max-width:480px){.vbanner{display:none}.lantern svg{width:34px;height:44px}}
+
+/* header + scoreboard, sticky as one block */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;margin-inline:calc(-1*max(16px,env(safe-area-inset-left,0px)));
+  padding-inline:max(16px,env(safe-area-inset-left,0px));
+  background:linear-gradient(180deg,#33200f,var(--sign));color:var(--sign-fg);padding-block:10px 12px;
+  border-bottom:3px solid var(--gold);box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.top-in{max-width:860px;margin:0 auto}
+.brand{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
+.brand small{font-size:11px;letter-spacing:.14em;opacity:.75}
+.brand h1{font-family:var(--mincho);font-size:15px;font-weight:800;letter-spacing:.06em;margin:0;text-wrap:balance;color:#ffe9b0}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.team{background:var(--surface);color:var(--fg);border-radius:8px;padding:8px 10px;border:1px solid var(--line);
+  border-top:5px solid var(--tc);min-width:0;box-shadow:0 2px 5px rgba(60,35,5,.18)}
+.team[data-t="0"]{--tc:var(--a);--soft:var(--a-soft)}
+.team[data-t="1"]{--tc:var(--b);--soft:var(--b-soft)}
+.team[data-t="2"]{--tc:var(--c);--soft:var(--c-soft)}
+.team-h{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.tname{font-weight:900;font-size:13px;color:var(--tc)}
+.rank{font-family:var(--num);font-weight:700;font-size:15px;color:var(--muted);line-height:1}
+.rank.first{color:#3a2703;background:linear-gradient(180deg,#f6dd8a,#e0b83e);border:1px solid #a97e10;
+  border-radius:999px;padding:2px 9px;box-shadow:0 1px 4px rgba(150,105,0,.45)}
+.rank.first::before{content:"★ "}
+.per{font-family:var(--num);font-weight:700;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:2px}
+.per small{white-space:nowrap;font-family:var(--font);font-size:10px;font-weight:500;color:var(--muted);margin-left:2px}
+.meta{white-space:nowrap;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;color:var(--muted);margin-top:2px}
+.meta b{font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums}
+.people{display:flex;align-items:center;gap:4px}
+.people input{width:34px;height:24px;text-align:center;font:inherit;font-weight:700;color:var(--fg);background:var(--input);border:1px solid var(--input-line);border-radius:4px;padding:0}
+
+/* list */
+main{padding-top:16px}
+.pick{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;display:grid;gap:10px;
+  box-shadow:0 2px 6px rgba(60,35,5,.14)}
+.plabel{font-family:var(--mincho);font-size:13px;font-weight:800;color:var(--muted);letter-spacing:.12em}
+.plabel::before{content:"◆ ";color:var(--crimson)}
+.selwrap{position:relative}
+#sel{width:100%;height:52px;font:900 18px var(--font);color:var(--fg);background:var(--input);border:1px solid var(--input-line);border-radius:6px;padding:0 64px 0 12px;appearance:auto}
+.selpt{position:absolute;right:34px;top:50%;transform:translateY(-50%);font:700 18px var(--num);color:var(--muted);pointer-events:none}
+.pick{--tc:var(--a);--soft:var(--a-soft)}
+.pick[data-t="1"],.ctr[data-t="1"]{--tc:var(--b);--soft:var(--b-soft)}
+.pick[data-t="2"],.ctr[data-t="2"]{--tc:var(--c);--soft:var(--c-soft)}
+.pick{border-top:5px solid var(--tc);border-top-left-radius:0;border-top-right-radius:0}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+.tab{font:900 15px var(--font);height:44px;border:1px solid var(--line);border-bottom:0;background:var(--bg);color:var(--muted);border-radius:8px 8px 0 0;cursor:pointer;margin-right:-1px}
+.tab[data-t="0"]{--tc:var(--a)}.tab[data-t="1"]{--tc:var(--b)}.tab[data-t="2"]{--tc:var(--c)}
+.tab[aria-selected="true"]{background:var(--surface);color:var(--tc);box-shadow:inset 0 5px 0 var(--tc);position:relative;z-index:1}
+.ctr{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;align-items:stretch;border-radius:6px;overflow:hidden;background:var(--soft);border:1px solid var(--line);--tc:var(--a);--soft:var(--a-soft)}
+.ctr button{border:0;background:transparent;color:var(--tc);font:700 28px/1 var(--font);height:64px;padding:0;cursor:pointer}
+.ctr button:hover{background:color-mix(in srgb,var(--tc) 14%,transparent)}
+.ctr button:active{background:color-mix(in srgb,var(--tc) 28%,transparent)}
+.ctr input{width:100%;min-width:0;border:0;background:var(--input);color:var(--fg);text-align:center;font:700 34px var(--num);
+  font-variant-numeric:tabular-nums;padding:0;border-inline:1px solid var(--input-line);-moz-appearance:textfield}
+.ctr input::-webkit-outer-spin-button,.ctr input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.tier{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;margin:22px 0 8px;
+  font-family:var(--mincho);font-weight:800;font-size:15px;letter-spacing:.04em}
+.tier>span:first-child::before{content:"◆ ";color:var(--crimson)}
+.tier .hint{font-family:var(--font);font-size:11px;font-weight:500;color:var(--muted)}
+.lrow{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 56px 56px;gap:8px;align-items:center;text-align:left;font:inherit;color:var(--fg);
+  background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:6px;padding:8px 10px;margin-bottom:6px;cursor:pointer;
+  box-shadow:0 1px 3px rgba(60,35,5,.12)}
+.lrow.on{border-color:var(--fg);border-left-color:var(--crimson)}
+.ln{font-weight:700;min-width:0;overflow-wrap:anywhere}
+.ln small{font:600 13px var(--num);color:var(--muted);margin-left:6px}
+.chip{font:700 17px var(--num);text-align:center;border-radius:4px;padding:2px 0;background:var(--soft);color:var(--tc);font-variant-numeric:tabular-nums;--tc:var(--a);--soft:var(--a-soft)}
+.chip[data-t="1"]{--tc:var(--b);--soft:var(--b-soft)}
+.chip[data-t="2"]{--tc:var(--c);--soft:var(--c-soft)}
+.lpt{font:700 16px var(--num);text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.empty{color:var(--muted);font-size:13px;margin:0;padding:14px;border:1px dashed var(--line);border-radius:6px;background:var(--surface)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--crimson);outline-offset:1px}
+
+.foot{margin-top:28px;display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;justify-content:space-between;color:var(--muted);font-size:13px}
+.foot p{margin:0;max-width:60ch}
+.reset{display:flex;gap:6px}
+.reset button{font:700 13px var(--font);padding:8px 12px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.reset button.danger{background:#b3261e;border-color:#b3261e;color:#fff}
+
+@media (min-width:640px){
+  .top{padding-block:14px 16px}
+  .brand h1{font-size:18px}
+  .team{padding:10px 14px}
+  .tname{font-size:14px}
+  .per{font-size:46px}
+  .meta{font-size:12px}
+  .people input{width:46px}
+  .meta span:first-child::before{content:'合';}
+  .people{gap:6px}
+  .lrow{grid-template-columns:minmax(0,1fr) 72px 72px}
+}
+@media (prefers-reduced-motion:no-preference){.per,.rank{transition:color .2s}}
+</style>
+
+<header class="fest"><div class="fest-in">
+  <div class="lantern"><svg viewBox="0 0 44 56" aria-hidden="true"><rect x="17" y="0" width="10" height="5" rx="1" fill="#8a6d2c"/><ellipse cx="22" cy="28" rx="19" ry="23" fill="#c1271b"/><ellipse cx="22" cy="28" rx="19" ry="23" fill="none" stroke="#7c130d" stroke-width="1.5"/><path d="M8 15 Q22 21 36 15 M5.5 28 Q22 34 38.5 28 M8 41 Q22 47 36 41" fill="none" stroke="rgba(255,190,120,.55)" stroke-width="1.4"/><g fill="#ffe9b0"><ellipse cx="22" cy="34" rx="6.4" ry="5.2"/><ellipse cx="13.5" cy="26.5" rx="2.7" ry="3.6" transform="rotate(-18 13.5 26.5)"/><ellipse cx="19" cy="23" rx="2.7" ry="3.8"/><ellipse cx="25.5" cy="23" rx="2.7" ry="3.8"/><ellipse cx="30.8" cy="26.5" rx="2.7" ry="3.6" transform="rotate(18 30.8 26.5)"/></g><rect x="17" y="51" width="10" height="5" rx="1" fill="#8a6d2c"/></svg><div class="vbanner">狩猟は浪漫</div></div>
+  <div class="fest-title">
+    <div class="fest-club">CLUB PiPi</div>
+    <div class="fest-main">大連続狩猟大会</div>
+    <div class="fest-sub">3チーム対抗・討伐ポイント集計</div>
+  </div>
+  <div class="lantern"><svg viewBox="0 0 44 56" aria-hidden="true"><rect x="17" y="0" width="10" height="5" rx="1" fill="#8a6d2c"/><ellipse cx="22" cy="28" rx="19" ry="23" fill="#c1271b"/><ellipse cx="22" cy="28" rx="19" ry="23" fill="none" stroke="#7c130d" stroke-width="1.5"/><path d="M8 15 Q22 21 36 15 M5.5 28 Q22 34 38.5 28 M8 41 Q22 47 36 41" fill="none" stroke="rgba(255,190,120,.55)" stroke-width="1.4"/><g fill="#ffe9b0"><ellipse cx="22" cy="34" rx="6.4" ry="5.2"/><ellipse cx="13.5" cy="26.5" rx="2.7" ry="3.6" transform="rotate(-18 13.5 26.5)"/><ellipse cx="19" cy="23" rx="2.7" ry="3.8"/><ellipse cx="25.5" cy="23" rx="2.7" ry="3.8"/><ellipse cx="30.8" cy="26.5" rx="2.7" ry="3.6" transform="rotate(18 30.8 26.5)"/></g><rect x="17" y="51" width="10" height="5" rx="1" fill="#8a6d2c"/></svg><div class="vbanner">仲間は財産</div></div>
+</div></header>
+
+<div class="top"><div class="top-in">
+  <div class="brand"><h1>CLUB PiPi 大連続狩猟大会</h1><small>3チーム自動集計</small></div>
+  <div class="board" id="board"></div>
+</div></div>
+
+<div class="wrap"><main id="list"></main>
+  <div class="foot">
+    <p>黄色のマスに討伐数と参加人数を入力します。ポイント、合計、1人あたり得点、順位は自動で計算します。入力内容はこの端末のブラウザに保存されます。</p>
+    <div class="reset" id="reset"><button type="button" id="resetBtn">入力をリセット</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+var M=[["チャタカブラ",1],["ケマトリス",1],["バーラハーラ",1],["ラバラ・バリナ",1],["ババコンガ",1],["イャンクック",1],["ゲリョス",1],
+["ドシャグマ",2],["ププロポル",2],["ネルスキュラ",2],["ヒラバミ",2],["アジャラカン",2],["リオレイア",2],
+["レ・ダウ",3],["ウズ・トゥナ",3],["ヌ・エグドラ",3],["護竜ドシャグマ",3],["護竜リオレウス",3],["護竜オドガロン亜種",3],["護竜アンジャナフ亜種",3],["リオレウス",3],["グラビモス",3],["ドドブランゴ",3],["シーウー",3],["タマミツネ",3],
+["ジン・ダハド",4],["ゴア・マガラ",4],["アルシュベルド",4],
+["ゾ・シア",5]];
+var T=["A","B","C"], KEY="pipi-hunt-v1";
+var st={people:[4,3,3],c:M.map(function(){return[0,0,0]})};
+try{var s=JSON.parse(localStorage.getItem(KEY)||"null");
+  if(s&&s.people&&s.c&&s.c.length===M.length){st=s}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+function num(v){v=parseInt(v,10);return isNaN(v)||v<0?0:Math.min(v,999)}
+function fmt(x){return (Math.round(x*100)/100).toString()}
+
+var board=document.getElementById("board"),list=document.getElementById("list");
+board.innerHTML=T.map(function(t,i){return '<div class="team" data-t="'+i+'">'+
+ '<div class="team-h"><span class="tname">チーム'+t+'</span><span class="rank" id="rk'+i+'">-</span></div>'+
+ '<div class="per"><span id="pp'+i+'">0</span><small>点/人</small></div>'+
+ '<div class="meta"><span>計 <b id="tt'+i+'">0</b></span>'+
+ '<label class="people">人<input id="pn'+i+'" type="number" inputmode="numeric" min="0" value="'+st.people[i]+'" aria-label="チーム'+t+' 参加人数"></label></div></div>'}).join("");
+
+function calc(){
+  var tot=[0,0,0];
+  M.forEach(function(m,i){for(var j=0;j<3;j++)tot[j]+=m[1]*st.c[i][j]});
+  var per=tot.map(function(x,j){return st.people[j]>0?x/st.people[j]:0});
+  var any=tot.some(function(x){return x>0});
+  for(var j=0;j<3;j++){
+    document.getElementById("tt"+j).textContent=tot[j];
+    document.getElementById("pp"+j).textContent=fmt(per[j]);
+    var r=1+per.filter(function(p){return p>per[j]}).length;
+    var el=document.getElementById("rk"+j);
+    el.textContent=any?r+"位":"-";
+    el.className="rank"+(any&&r===1?" first":"");
+  }
+}
+var groups={};M.forEach(function(m,i){(groups[m[1]]=groups[m[1]]||[]).push(i)});
+var opts=Object.keys(groups).map(function(pt){return '<optgroup label="'+pt+'pt">'+groups[pt].map(function(i){return '<option value="'+i+'">'+M[i][0]+'（'+pt+'pt）</option>'}).join("")+'</optgroup>'}).join("");
+list.innerHTML='<div class="tabs" role="tablist" aria-label="チーム切り替え">'+T.map(function(t,j){return '<button type="button" role="tab" class="tab" data-tab="'+j+'" data-t="'+j+'">チーム'+t+'</button>'}).join("")+'</div>'+
+ '<section class="pick" id="pick"><label for="sel" class="plabel">倒したモンスター</label>'+
+ '<div class="selwrap"><select id="sel">'+opts+'</select><span class="selpt" id="selpt"></span></div>'+
+ '<div class="ctr" id="ctr"><button type="button" data-d="-1" aria-label="減らす">−</button>'+
+ '<input id="cin" type="number" inputmode="numeric" min="0" aria-label="討伐数"><button type="button" data-d="1" aria-label="増やす">＋</button></div></section>'+
+ '<div class="tier"><span id="logt"></span><span class="hint">タップでプルダウンに呼び出し</span></div><div id="log"></div>';
+var sel=document.getElementById("sel"),log=document.getElementById("log"),cur=0,ct=0;
+sel.value=String(cur);
+function showCur(){
+  document.getElementById("selpt").textContent=M[cur][1]+"pt";
+  document.getElementById("cin").value=st.c[cur][ct];
+  var pk=document.getElementById("pick");pk.dataset.t=ct;document.getElementById("ctr").dataset.t=ct;
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"),function(b){b.setAttribute("aria-selected",+b.dataset.tab===ct?"true":"false")});
+}
+function renderLog(){
+  var h="",sum=0;
+  M.forEach(function(m,i){
+    var n=st.c[i][ct];if(!n)return;sum+=n*m[1];
+    h+='<button type="button" class="lrow'+(i===cur?" on":"")+'" data-i="'+i+'"><span class="ln">'+m[0]+'<small>'+m[1]+'pt</small></span>'+
+    '<span class="chip" data-t="'+ct+'">×'+n+'</span><span class="lpt">'+(n*m[1])+'pt</span></button>';
+  });
+  document.getElementById("logt").textContent="チーム"+T[ct]+"の討伐記録　計 "+sum+"pt";
+  log.innerHTML=h||'<p class="empty">チーム'+T[ct]+'はまだ記録がありません。プルダウンでモンスターを選んで＋を押してください。</p>';
+}
+function refresh(){calc();renderLog()}
+showCur();refresh();
+sel.addEventListener("change",function(){cur=+sel.value;showCur();renderLog()});
+list.addEventListener("click",function(e){
+  var tb=e.target.closest(".tab");
+  if(tb){ct=+tb.dataset.tab;showCur();renderLog();return}
+  var b=e.target.closest("button[data-d]");
+  if(b){st.c[cur][ct]=Math.max(0,Math.min(999,st.c[cur][ct]+(+b.dataset.d)));
+    document.getElementById("cin").value=st.c[cur][ct];save();refresh();return}
+  var r=e.target.closest(".lrow");
+  if(r){cur=+r.dataset.i;sel.value=String(cur);showCur();renderLog();}
+});
+list.addEventListener("input",function(e){
+  if(e.target.id!=="cin")return;
+  st.c[cur][ct]=num(e.target.value);save();refresh();
+});
+list.addEventListener("focusout",function(e){if(e.target.id==="cin")e.target.value=st.c[cur][ct]});
+list.addEventListener("focusin",function(e){if(e.target.id==="cin")e.target.select()});
+for(var k=0;k<3;k++)(function(k){
+  var el=document.getElementById("pn"+k);
+  el.addEventListener("input",function(){st.people[k]=num(el.value);save();calc()});
+  el.addEventListener("blur",function(){el.value=st.people[k]});
+  el.addEventListener("focus",function(){el.select()});
+})(k);
+
+var rs=document.getElementById("reset"),timer;
+function idle(){rs.innerHTML='<button type="button" id="resetBtn">入力をリセット</button>';
+  document.getElementById("resetBtn").onclick=ask}
+function ask(){
+  rs.innerHTML='<button type="button" class="danger" id="yes">討伐数を全部0に戻す</button><button type="button" id="no">やめる</button>';
+  document.getElementById("yes").onclick=function(){
+    st.c=M.map(function(){return[0,0,0]});
+    save();showCur();refresh();clearTimeout(timer);idle()};
+  document.getElementById("no").onclick=function(){clearTimeout(timer);idle()};
+  timer=setTimeout(idle,6000);
+}
+idle();
+})();
+</script>
+
+</body></html>
